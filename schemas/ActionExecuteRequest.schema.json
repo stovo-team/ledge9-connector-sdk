@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ActionExecuteRequest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tenant_id",
+    "automation_id",
+    "run_id",
+    "action_id",
+    "connector_id",
+    "capability",
+    "target",
+    "payload",
+    "idempotency_key"
+  ],
+  "properties": {
+    "tenant_id": { "type": "string", "minLength": 1 },
+    "automation_id": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "string", "minLength": 1 },
+    "action_id": { "type": "string", "minLength": 1 },
+    "connector_id": { "type": "string", "minLength": 1 },
+    "capability": { "type": "string", "minLength": 1 },
+    "target": { "type": "string", "minLength": 1 },
+    "payload": { "type": "object" },
+    "idempotency_key": { "type": "string", "minLength": 1 }
+  }
+}
