@@ -1,8 +1,44 @@
-# ledge9-connector-sdk
+# Ledge9 Connector SDK (Rust)
 
-SDK and HTTP contract for building **Ledge9** outbound & user-connected connectors.
+Rust SDK and protocol host for out-of-process Ledge9 Insight connectors. The SDK keeps the existing HTTP/JSON v1 wire contract so Rust services can replace the former Python host without changing Insight clients.
 
-## Core Principles
-1. **User-connected per tenant**: Users connect their own accounts via a Connect button / OAuth flow (`GET /v1/connect/start` -> `POST /v1/connect/callback`). Ledge9 stores each user's encrypted token per `(tenant_id, connector_id)` and passes it in `Authorization: Bearer <user_token>` on each `POST /v1/actions/execute` call.
-2. **No static env/Vault user tokens**: Connectors must never rely on global service-wide user tokens in environment variables.
-3. **Idempotent action execution**: `ActionExecuteRequest` includes `idempotency_key` and `capability`.
+## Build and test
+
+```sh
+cargo fmt --all --check
+cargo clippy --all-targets --locked -- -D warnings
+cargo test --locked
+```
+
+## Connector host
+
+Run `ledge9-connector host --manifest connectors.json --listen 0.0.0.0:8080`. The JSON manifest maps connector kinds to isolated HTTP services:
+
+```json
+{
+  "connectors": {
+    "calendar": "http://calendar-connector:8081",
+    "jira": "http://jira-connector:8082"
+  }
+}
+```
+
+Set `CONNECTOR_AUTH_TOKEN` to require bearer auth. `POST /connectors/reload` rereads the manifest; built-in connector kinds cannot be replaced. The host also supports Unix-domain sockets with `--uds /run/ledge9/connectors.sock`. It routes connector calls over HTTP/JSON and does not load plugin source code into its process.
+
+The stable connector routes are `/scopes`, `/backfill/begin`, `/backfill/continue`, `/events`, `/changes`, `/resources/{id}/snapshot`, `/authorization:check`, and `/citations:resolve`. Use `/connectors/{kind}/...` or root routes with `X-Connector-Kind`. `/health` and authenticated `/connectors` remain available.
+
+## CLI
+
+- `ledge9-connector test <url> [--kind <kind>]` validates the scopes, backfill, and events response shapes.
+- `ledge9-connector init <kind>` creates a Rust project scaffold.
+- `ledge9-connector host --manifest <path>` starts the routing host.
+
+Connector implementations use the `Connector` async trait and `ConnectorHost` from this crate. See `examples/minimal_connector.rs` for the protocol fixture.
+
+## Compatibility
+
+This is the Rust 0.2 SDK. Existing Python connector projects must be migrated to Rust or exposed as separately managed HTTP services before removing their Python runtime. The host itself remains language-neutral at the process boundary.
+
+## License
+
+Apache-2.0
