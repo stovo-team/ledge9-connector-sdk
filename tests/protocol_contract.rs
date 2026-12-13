@@ -1,6 +1,6 @@
 use chrono::Utc;
-use serde_json::{Value, json};
 use ledge9_connector_sdk::{BackfillResponse, SourceEvent, SourceEventKind};
+use serde_json::{Value, json};
 
 #[test]
 fn source_event_json_matches_v1_contract() {

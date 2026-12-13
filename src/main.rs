@@ -1,8 +1,8 @@
 use std::{collections::HashMap, fs, net::SocketAddr, path::PathBuf};
 
 use clap::{Parser, Subcommand};
-use serde::Deserialize;
 use ledge9_connector_sdk::ConnectorHost;
+use serde::Deserialize;
 use tokio::net::TcpListener;
 
 #[derive(Parser)]
