@@ -27,6 +27,10 @@ Set `CONNECTOR_AUTH_TOKEN` to require bearer auth. `POST /connectors/reload` rer
 
 The stable connector routes are `/scopes`, `/backfill/begin`, `/backfill/continue`, `/events`, `/changes`, `/resources/{id}/snapshot`, `/authorization:check`, and `/citations:resolve`. Use `/connectors/{kind}/...` or root routes with `X-Connector-Kind`. `/health` and authenticated `/connectors` remain available.
 
+### User-connected outbound connectors
+
+`outbound_router` exposes `POST /v1/connect/start`, `POST /v1/connect/callback`, `POST /v1/connect/refresh`, and `POST /v1/actions/execute`. The runtime calls `/v1/connect/refresh` with the saved per-tenant credential before an action. Connectors that do not need refresh return `204 No Content` through the default trait method. A refresh-capable connector returns `ConnectTokenRefreshResult` with a short-lived `access_token` for the action and, when the provider rotates it, an `updated_user_token`. The runtime encrypts and persists the replacement credential before dispatching the action. Older services without this route remain compatible; the runtime treats `404` and `405` as no refresh support.
+
 ## CLI
 
 - `ledge9-connector test <url> [--kind <kind>]` validates the scopes, backfill, and events response shapes.

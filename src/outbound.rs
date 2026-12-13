@@ -47,6 +47,16 @@ pub struct ConnectExchangeResult {
     pub account_label: String,
 }
 
+/// Result of refreshing a user-connected provider token before an action.
+/// `updated_user_token` is the replacement credential that the Ledge9 runtime
+/// must encrypt and persist before dispatching the action with `access_token`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConnectTokenRefreshResult {
+    pub access_token: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_user_token: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OutboundConnectorError {
     Unauthorized(String),
@@ -85,6 +95,16 @@ pub trait OutboundConnector: Send + Sync {
         req: ConnectCallbackRequest,
     ) -> Result<ConnectExchangeResult, OutboundConnectorError>;
 
+    /// Refresh a user-connected credential before an action when the provider
+    /// requires it. Connectors that use their saved credential directly can
+    /// keep the default implementation.
+    async fn refresh_user_token(
+        &self,
+        _user_bearer_token: &str,
+    ) -> Result<Option<ConnectTokenRefreshResult>, OutboundConnectorError> {
+        Ok(None)
+    }
+
     async fn execute(
         &self,
         req: ActionExecuteRequest,
@@ -98,6 +118,7 @@ pub fn outbound_router(connector: Arc<dyn OutboundConnector>) -> Router {
         .route("/v1/manifest", get(manifest_handler))
         .route("/v1/connect/start", get(connect_start_handler))
         .route("/v1/connect/callback", post(connect_callback_handler))
+        .route("/v1/connect/refresh", post(connect_refresh_handler))
         .route("/v1/actions/execute", post(execute_handler))
         .with_state(connector)
 }
@@ -133,6 +154,30 @@ async fn connect_callback_handler(
     }
 }
 
+async fn connect_refresh_handler(
+    State(conn): State<Arc<dyn OutboundConnector>>,
+    headers: HeaderMap,
+) -> Response {
+    let token = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| {
+            s.strip_prefix("Bearer ")
+                .or_else(|| s.strip_prefix("bearer "))
+        })
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let Some(token) = token else {
+        return OutboundConnectorError::Unauthorized("missing user bearer token".into())
+            .into_response();
+    };
+    match conn.refresh_user_token(token).await {
+        Ok(Some(result)) => (StatusCode::OK, Json(result)).into_response(),
+        Ok(None) => StatusCode::NO_CONTENT.into_response(),
+        Err(err) => err.into_response(),
+    }
+}
+
 async fn execute_handler(
     State(conn): State<Arc<dyn OutboundConnector>>,
     headers: HeaderMap,
@@ -141,7 +186,10 @@ async fn execute_handler(
     let token = headers
         .get("authorization")
         .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.strip_prefix("Bearer ").or_else(|| s.strip_prefix("bearer ")))
+        .and_then(|s| {
+            s.strip_prefix("Bearer ")
+                .or_else(|| s.strip_prefix("bearer "))
+        })
         .map(str::trim)
         .filter(|s| !s.is_empty());
     let Some(token) = token else {
