@@ -1,11 +1,11 @@
 use chrono::Utc;
-use serde_json::json;
 use ledge9_connector_sdk::async_trait;
 use ledge9_connector_sdk::{
     AuthorizationDecision, AuthorizationOperation, BackfillResponse, CitationResolution, Connector,
     ConnectorError, ConnectorHost, EventsResponse, ResourceSnapshot, ScopeItem, SourceEvent,
     TextLocator,
 };
+use serde_json::json;
 use tokio::net::TcpListener;
 
 struct MinimalConnector;
