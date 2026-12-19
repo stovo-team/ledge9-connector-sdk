@@ -19,6 +19,7 @@ pub enum AuthorizationOperation {
     Read,
     Ingest,
     ModelTransfer,
+    ExternalTransfer,
     Export,
     Codex,
     Reply,
