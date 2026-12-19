@@ -551,12 +551,26 @@ mod tests {
         async fn authorize(
             &self,
             _: &str,
-            _: AuthorizationOperation,
-            _: &[String],
+            operation: AuthorizationOperation,
+            resource_ids: &[String],
             _: Option<&str>,
             _: Option<&str>,
         ) -> Result<Vec<AuthorizationDecision>, ConnectorError> {
-            Ok(vec![])
+            Ok(resource_ids
+                .iter()
+                .map(|resource_id| AuthorizationDecision {
+                    resource_id: resource_id.clone(),
+                    allowed: true,
+                    reason: Some(
+                        match operation {
+                            AuthorizationOperation::ExternalTransfer => "external_transfer_allowed",
+                            _ => "fixture_authorized",
+                        }
+                        .into(),
+                    ),
+                    policy_revision: "fixture-policy-1".into(),
+                })
+                .collect())
         }
         async fn resolve_citation(
             &self,
@@ -621,6 +635,44 @@ mod tests {
         assert_eq!(
             serde_json::from_slice::<Value>(&body).unwrap(),
             json!({"events":[],"cursor":"next","has_more":false})
+        );
+    }
+
+    #[tokio::test]
+    async fn authorization_check_returns_external_transfer_decision() {
+        let app = ConnectorHost::builder()
+            .token("secret")
+            .connector(Fixture)
+            .build()
+            .unwrap()
+            .router();
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/connectors/fixture/authorization:check")
+                    .header("authorization", "Bearer secret")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        r#"{"schema_version":"v1","principal_id":"principal-a","operation":"external_transfer","resource_ids":["msg_42"]}"#,
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&body).unwrap(),
+            json!({
+                "decisions": [{
+                    "resource_id": "msg_42",
+                    "allowed": true,
+                    "reason": "external_transfer_allowed",
+                    "policy_revision": "fixture-policy-1"
+                }]
+            })
         );
     }
 }
